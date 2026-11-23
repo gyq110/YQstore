@@ -18,7 +18,7 @@ static struct spdk_bs_dev *g_bs_dev;
 static struct spdk_blob_store *g_bs;
 static int g_err;
 static bool g_done;
-static const char *json_file = "/home/gyq2/spdk/build/examples/zvfs.json";
+static const char *json_file = ZVFS_CONFIG_PATH;
 
 static bool waiter(struct spdk_thread *thread, spdk_msg_fn start_fn, void *ctx, bool *finished)
 {

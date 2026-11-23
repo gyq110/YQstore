@@ -3,3 +3,5 @@
 *.d
 /zvfs
 *.so
+/bin/
+/build/

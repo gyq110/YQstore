@@ -630,7 +630,7 @@ static void blob_cache_add(zvfs_file_t *file)
 
 
 
-static const char *json_file = "/home/gyq2/spdk/build/examples/zvfs.json";
+static const char *json_file = ZVFS_CONFIG_PATH;
 
 static void json_app_load_done(int rc, void *ctx)
 {

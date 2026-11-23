@@ -1,5 +1,7 @@
+> 当前构建和运行入口见 [README](../README.md)。旧终端输出保留测试当时的路径。
+
 # 了解整个的存储体系
-![alt text](image.png)
+![alt text](images/image.png)
 # 认识spdk
 ## nvme bdev blob blobstore channel
 
@@ -24,7 +26,7 @@
 
 ## spdk里面的loop和异步的执行
 
-![这个是我自己画的对spdk的异步理解图](image-1.png)
+![这个是我自己画的对spdk的异步理解图](images/image-1.png)
 
 1. 那就是首先loop，然后poll查看有没有事件完成，然后调用完成事件的回调函数，然后回调函数里面有spdk相关的回调函数的话会执行cpu相关的，io事件提交完之后注册poll，然后完成下面的代码，然后执行完回到loop，然后poll一下，看一下提交的io事件完成没有，完成了就调用回调函数
 2. 那我们执行回调的时候就要想了，我们啥时候执行回调，为啥我们这里会出现回调嵌套的问题，归根结底就是因为依赖，我们的每一个下一个回调函数会依赖上一个回调函数的结果，就像write依赖open，read依赖write，我们的异步回调解决的是IO的等待时间，我们可以专注于完成cpu的任务，但是现在我们如果实现接口的时候把异步变同步会产生啥结果，按照我们的代码，异步改同步，我们使用同步的接口的时候肯定是一步依赖一步的，我们把app改成env我们改变了啥呢，如果我们想以前app一样有loop的话，那就是改同步会有很多cpu空转，那env解决了哪些问题呢
@@ -501,15 +503,15 @@ LD_PRELOAD= /home/gyq2/src/rocksdb/db_bench --db=/tmp/rocksdb-bench --benchmarks
 
 - 写操作和flush落盘操作
 ```shell
-LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so /home/gyq2/src/rocksdb/db_bench   --db=/zvfs/rocksdb-bench --benchmarks=fillseq,flush   --num=100000 --threads=1 --compression_type=none --histogram=1 --sync=1
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so /home/gyq2/src/rocksdb/db_bench   --db=/zvfs/rocksdb-bench --benchmarks=fillseq,flush   --num=100000 --threads=1 --compression_type=none --histogram=1 --sync=1
 ```
 
 - 随机读操作
 ```shell
-LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so /home/gyq2/src/rocksdb/db_bench --db=/zvfs/rocksdb-bench --benchmarks=readrandom --use_existing_db=1   --num=100000 --duration=30 --threads=1 --compression_type=none --histogram=1
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so /home/gyq2/src/rocksdb/db_bench --db=/zvfs/rocksdb-bench --benchmarks=readrandom --use_existing_db=1   --num=100000 --duration=30 --threads=1 --compression_type=none --histogram=1
 ```
 3. 指令解析
-- LD_PRELOAD=/home/gyq2/spdk/examples/zvfs/libstore.so 这个是要链接的库
+- LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so 这个是要链接的库
 - /home/gyq2/src/rocksdb/db_bench这里是我们测试的可执行文件
 - --db="$/tmp/rocksdb-kernel-sync-100k-$(date +%s)" 这个是我们数据库产生的文件要存储的地方
 - --benchmarks=fillseq,flush这里是我们要测试哪些功能，fillseq是key递增的生成数据存储 flush是把存储的数据落盘
@@ -815,7 +817,7 @@ postgresql是一个存储中间件，和mysql差不多，是一个自己运行�
 - 启动fastdfs
 ```shell
 mkdir -p /tmp/fastdfs && fdfs_trackerd /etc/fdfs/tracker.conf start &&
-LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so fdfs_storaged /etc/fdfs/storage.conf start
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so fdfs_storaged /etc/fdfs/storage.conf start
 ```
 - 启动bench测试upload
 ```shell
@@ -881,9 +883,9 @@ root@gyq2:/tmp/bench# cat ./download/stat_by_file_type.0
 100M 0 0 0
 root@gyq2:/tmp/bench# 
 ```
-- 使用我们的程序删除zvfs里面的blobstore里面除了根目录以外的全blob
+- 如需重置测试盘，先停止访问该盘的 ZVFS 进程，再重新初始化 Blobstore。这个操作会清空盘上原有的 ZVFS 数据。
 ```shell
-cd /home/gyq2/spdk/examples/zvfs&&LD_PRELOAD=./libstore.so ./clear_all_inode
+/home/gyq2/spdk/examples/YQstore/bin/clear_all_inode
 ```
 - 关闭我们的fastdfs
 ```shell
@@ -978,7 +980,7 @@ fdfs_storaged /etc/fdfs/storage.conf stop && fdfs_trackerd /etc/fdfs/tracker.con
 
 
 #### 火焰图性能测试生成图
-![alt text](image-2.png)
+![alt text](images/image-2.png)
 这里其实很明显了，我们的所有cpu几乎都在跑zvfs_write,但是我们在write里面几乎全部的cpu都被waiter里面的没有完成IO就循环poll的poll给占用了，说明我们的线程绝大部分都在等这个waiter的poll，我们这里的waiter是有问题的
 #### 改法
 1. 这里有俩种改法
@@ -1058,7 +1060,7 @@ root@gyq2:/tmp/bench#
 
 #### 初始化目录的指令
 ```shell
-LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so \
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so \
 /home/gyq2/src/mysql-8.0.46/install/bin/mysqld \
   --no-defaults --initialize-insecure --user=root \
   --basedir=/home/gyq2/src/mysql-8.0.46/install \
@@ -1073,7 +1075,7 @@ LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so \
 #### 启动mysql的指令
 ```shell
 install -d -m 0700 /run/mysql-zvfs &&
-LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so \
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so \
 /home/gyq2/src/mysql-8.0.46/install/bin/mysqld \
   --no-defaults --user=root \
   --basedir=/home/gyq2/src/mysql-8.0.46/install \
@@ -1187,7 +1189,7 @@ Benchmark
 文件从.data(二进制)->.txt(文本)->.unfold(把文本折叠)->.svg根据栈文本生成最后的火焰图
 ### 这里测量性能的时候出现了一个问题，就是我发现我们采集的数据cpu里面的占用的函数全是fio和libc里面，这时候我才发现我们之前由于文件目录树没有完成，所以我们使用的a.txt分流，但是我们建成文件目录树之后，我们使用zvfs来实现分流的，但是我们这里还是使用a.txt，所以之前我们走的都是内核，所以性能才和内核几乎一模一样
 使用/zvfs/a.txt之后，我们的性能已经提升到11k左右了，这里是我们改成/zvfs/a.txt之后的火焰图
-![fio-火焰图](image-3.png)
+![fio-火焰图](images/image-3.png)
 这里可以看出，占用cpu的主要是mount和write
 
 ## 下一步
@@ -1202,9 +1204,9 @@ Benchmark
 ## 提升fastdfs性能
 首先就是使用perf测一下在跑fastdfs的时候的
 - upload
-![fastdfs-upload](image-4.png)
+![fastdfs-upload](images/image-4.png)
 - download
-![fastdfs-download](image-5.png)
+![fastdfs-download](images/image-5.png)
 
 ## 火焰图分析
 ### upload
@@ -1242,7 +1244,7 @@ Benchmark
 ### 下一步
 但是这里我们先不考虑这些弊端，我们还需要进一步的优化这里的性能，那我们接下来就需要重新使用perf采集一下我们修改完之后的数据，然后生成火焰图重新分析
 
-![fastdfs-v2-upload](image-6.png)
+![fastdfs-v2-upload](images/image-6.png)
 这里可以看到，我们的的cpu里面，占用cpu最多的一个是我们的write，由于现在我们的spdk是同步的，每次读写都会同步到我们的blob，所以这个write目前不是优化的重点，那另一个open就是我们下一个优化的重点了
 
 ### open的优化
@@ -1265,7 +1267,7 @@ Benchmark
 
 ## 这里写的性能是优化完了，接下来就是优化读的性能了
 这里我们先看我们之前这个fastdfs的download采集的，看一下是哪些耗费cpu
-![fastdfs-download](image-5.png)
+![fastdfs-download](images/image-5.png)
 这里可以看到最大的竟然是open，比我们的read都要多，这里肯定是不对的
 
 
@@ -1303,15 +1305,15 @@ Benchmark
 #### 我们的zvfs
 
 1. upload
-![alt text](image-8.png)
+![alt text](images/image-8.png)
 2. download
-![alt text](image-7.png)
+![alt text](images/image-7.png)
 
 ### 优化完火焰图的对比
 这个是我们宏开关关闭时候的火焰图
-![ENABLE_CACHE 0](image-9.png)
+![ENABLE_CACHE 0](images/image-9.png)
 这个是我们宏开关打开时候的火焰图
-![alt text](image-10.png)
+![alt text](images/image-10.png)
 可以看出来open已经大大缩小了
 
 ### 优化read
@@ -1328,8 +1330,8 @@ Benchmark
 - 首先在zvfs_read里面，我们不直接通过wait读取磁盘了，直接进入一个函数，然后函数里面实现先读缓存，然后再读io，更新缓存的操作
 ### 测试结果和优化
 改完之后，我再次进行了fastdfs的download测试，但是发现性能提升微乎其微，然后我使用火焰图采集cpu使用
-![alt text](image-11.png)
-这里可以看到，我们的新的动态库确实走我们的缓存了，但是大部分还是没有命中，这个是为啥呢![alt text](image-12.png)
+![alt text](images/image-11.png)
+这里可以看到，我们的新的动态库确实走我们的缓存了，但是大部分还是没有命中，这个是为啥呢![alt text](images/image-12.png)
 确实走我们的缓存的还是特别少
 
 #### 优化方法
@@ -1337,7 +1339,7 @@ Benchmark
 2. 这里我们是随机读我们之前upload上传的文件，但是我们的文件有大有小，当我们的缓存空间不够的时候，我们会轮转的淘汰，但是我们缓存一个大文件如果超空间了，我们就会把之前成百上千的小文件删掉，所以我们这里先通过限制文件的大小来实现增大我们的缓存命中率
 
 ### 优化后测试的结果，我们的性能超过了内核
-![alt text](image-13.png)
+![alt text](images/image-13.png)
 这里可以看到，我们整个read的cpu占用都减少了
 
 
@@ -1345,29 +1347,29 @@ Benchmark
 ## 在优化完所有之后，我们重新测一下我们所有的性能
 ### zvfs
 #### fio
-![alt text](image-14.png)
+![alt text](images/image-14.png)
 #### rocksdb
 fillseq.flush
-![alt text](image-16.png)
+![alt text](images/image-16.png)
 randomread
-![alt text](image-17.png)
+![alt text](images/image-17.png)
 #### fastdfs
-![alt text](image-20.png)
-![alt text](image-21.png)
+![alt text](images/image-20.png)
+![alt text](images/image-21.png)
 #### mysql
-![alt text](image-23.png)
+![alt text](images/image-23.png)
 ### linux
 #### fio
-![alt text](image-15.png)
+![alt text](images/image-15.png)
 #### rocksdb
 fillseq,flush
-![alt text](image-18.png)
+![alt text](images/image-18.png)
 randomread
-![alt text](image-19.png)
+![alt text](images/image-19.png)
 #### fastdfs
-![alt text](image-22.png)
+![alt text](images/image-22.png)
 #### mysql
-![alt text](image-24.png)
+![alt text](images/image-24.png)
 
 
 # 最后一个阶段，优化rocksdb的randomread的性能
@@ -1375,11 +1377,11 @@ randomread
 
 
 ## 首先来看这个我们的rocksdb的火焰图
-### ![](image-25.png)
+### ![](images/image-25.png)
 这里一开始看的时候，全是rocksdb的C++函数的调用，找了半天，终于找到了我们yqstore的读调用
 
 
-### ![alt text](image-26.png)
+### ![alt text](images/image-26.png)
 最后再这里找到了，我们的read调用特别少
 
 ### 原因分析
@@ -1409,12 +1411,12 @@ LD_PRELOAD= /home/gyq2/src/rocksdb/db_bench --db=/tmp/rocksdb-bench --benchmarks
 
 - 写操作和flush落盘操作
 ```shell
-LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so /home/gyq2/src/rocksdb/db_bench   --db=/zvfs/rocksdb-bench --benchmarks=fillseq,flush   --num=100000 --threads=1 --compression_type=none --histogram=1 --sync=1
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so /home/gyq2/src/rocksdb/db_bench   --db=/zvfs/rocksdb-bench --benchmarks=fillseq,flush   --num=100000 --threads=1 --compression_type=none --histogram=1 --sync=1
 ```
 
 - 随机读操作
 ```shell
-LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so /home/gyq2/src/rocksdb/db_bench --db=/zvfs/rocksdb-bench --benchmarks=readrandom --use_existing_db=1   --num=100000 --duration=30 --threads=1 --compression_type=none --histogram=1
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so /home/gyq2/src/rocksdb/db_bench --db=/zvfs/rocksdb-bench --benchmarks=readrandom --use_existing_db=1   --num=100000 --duration=30 --threads=1 --compression_type=none --histogram=1
 ```
 
 ## 更新的指令及解读
@@ -1442,7 +1444,7 @@ LD_PRELOAD= /home/gyq2/src/rocksdb/db_bench \
 
 - 写操作和flush落盘操作
 ```shell
-LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so \
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so \
   /home/gyq2/src/rocksdb/db_bench \
   --db=/zvfs/rocksdb \
   --benchmarks=fillseq,flush \
@@ -1452,7 +1454,7 @@ LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so \
 
 - 随机读操作
 ```shell
-LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so \
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so \
   /home/gyq2/src/rocksdb/db_bench \
   --db=/zvfs/rocksdb \
   --benchmarks=readrandom --use_existing_db=1 \
@@ -1469,16 +1471,16 @@ LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so \
 ## 测试结果
 ### zvfs
 1. 写
-![alt text](image-27.png)
+![alt text](images/image-27.png)
 2. 随机读
-![alt text](image-32.png)
+![alt text](images/image-32.png)
 
 
 ### linux
 1. 写
-![alt text](image-29.png)
+![alt text](images/image-29.png)
 2. 随机读
-![alt text](image-31.png)
+![alt text](images/image-31.png)
 
 
 ### 性能对比
