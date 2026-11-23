@@ -1368,3 +1368,122 @@ randomread
 ![alt text](image-22.png)
 #### mysql
 ![alt text](image-24.png)
+
+
+# 最后一个阶段，优化rocksdb的randomread的性能
+
+
+
+## 首先来看这个我们的rocksdb的火焰图
+### ![](image-25.png)
+这里一开始看的时候，全是rocksdb的C++函数的调用，找了半天，终于找到了我们yqstore的读调用
+
+
+### ![alt text](image-26.png)
+最后再这里找到了，我们的read调用特别少
+
+### 原因分析
+我们的rocksdb的测试指令只存储了10w的key，但是我们的read一共读了2700w次，几乎每一个key都被我们缓存了，这里要测试我们的性能就需要增大我们的数据量，尽量让我们的缓存不能被命中，所以这里我更改了我们的rocksdb的测试指令，重新进行测试
+
+
+
+# 更改我们的rocksdb的测试指令，重新测试
+
+
+
+## 之前的指令
+1. linux
+
+- 写操作和flush落盘操作
+```shell
+LD_PRELOAD= /home/gyq2/src/rocksdb/db_bench   --db=/tmp/rocksdb-bench --benchmarks=fillseq,flush   --num=100000 --threads=1 --compression_type=none --histogram=1 --sync=1
+```
+
+- 随机读操作
+```shell
+
+LD_PRELOAD= /home/gyq2/src/rocksdb/db_bench --db=/tmp/rocksdb-bench --benchmarks=readrandom --use_existing_db=1 --num=100000 --duration=30 --threads=1 --compression_type=none --histogram=1
+```
+
+2. zvfs
+
+- 写操作和flush落盘操作
+```shell
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so /home/gyq2/src/rocksdb/db_bench   --db=/zvfs/rocksdb-bench --benchmarks=fillseq,flush   --num=100000 --threads=1 --compression_type=none --histogram=1 --sync=1
+```
+
+- 随机读操作
+```shell
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so /home/gyq2/src/rocksdb/db_bench --db=/zvfs/rocksdb-bench --benchmarks=readrandom --use_existing_db=1   --num=100000 --duration=30 --threads=1 --compression_type=none --histogram=1
+```
+
+## 更新的指令及解读
+1. linux
+
+- 写操作和flush落盘操作
+```shell
+LD_PRELOAD= /home/gyq2/src/rocksdb/db_bench \
+  --db=/tmp/rocksdb \
+  --benchmarks=fillseq,flush \
+  --num=200000 --threads=1 --compression_type=none \
+  --histogram=1 --disable_wal=0 --sync=1
+```
+
+- 随机读操作
+```shell
+LD_PRELOAD= /home/gyq2/src/rocksdb/db_bench \
+  --db=/tmp/rocksdb \
+  --benchmarks=readrandom --use_existing_db=1 \
+  --num=200000 --duration=30 --threads=1 --compression_type=none \
+  --histogram=1 --cache_size=0 --use_direct_reads=1
+```
+
+2. zvfs
+
+- 写操作和flush落盘操作
+```shell
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so \
+  /home/gyq2/src/rocksdb/db_bench \
+  --db=/zvfs/rocksdb \
+  --benchmarks=fillseq,flush \
+  --num=200000 --threads=1 --compression_type=none \
+  --histogram=1 --disable_wal=0 --sync=1
+```
+
+- 随机读操作
+```shell
+LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/libstore.so \
+  /home/gyq2/src/rocksdb/db_bench \
+  --db=/zvfs/rocksdb \
+  --benchmarks=readrandom --use_existing_db=1 \
+  --num=200000 --duration=30 --threads=1 --compression_type=none \
+  --histogram=1 --cache_size=0 --use_direct_reads=1
+```
+
+## 新指令和旧指令的区别
+1. 我们再写指令里面把数据从10w条变成20w条
+2. 把我们的缓存从默认的32MB改成0,然缓存不命中
+
+
+
+## 测试结果
+### zvfs
+1. 写
+![alt text](image-27.png)
+2. 随机读
+![alt text](image-32.png)
+
+
+### linux
+1. 写
+![alt text](image-29.png)
+2. 随机读
+![alt text](image-31.png)
+
+
+### 性能对比
+
+|rocksdb|zvfs|linux|
+|---|---|---|
+|filseq,flush|4425ops/sec|1138ops/sec|
+|randomread|9972ops/sec|3822 ops/sec|
