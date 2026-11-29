@@ -1489,3 +1489,19 @@ LD_PRELOAD=/home/gyq2/spdk/examples/YQstore/bin/libstore.so \
 |---|---|---|
 |filseq,flush|4425ops/sec|1138ops/sec|
 |randomread|9972ops/sec|3822 ops/sec|
+
+
+
+
+
+# fio的读写测试数据
+## zvfs
+![alt text](images/fio-read-write-zvfs.png)
+## linux
+![alt text](images/fio-read-write-ext4.png)
+
+## 对比
+|fio|zvfs|linux|
+|---|---|---|
+|write|IOPS=11.1k|IOPS=4092|
+|read|IOPS=11.8k|IOPS=4096|

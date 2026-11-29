@@ -10,7 +10,8 @@ ZVFS 在用户态管理 inode、目录树和文件描述符映射，通过轮询
 
 | 测试 | 参数与指标 | Linux ext4 | ZVFS | ZVFS 相对变化 | 原始输出 |
 | --- | --- | ---: | ---: | --- | --- |
-| fio 顺序写 | 512 B、`psync`、QD 1、20 秒，IOPS | 3,912 | 约 10,600 | 约 2.7× | [Linux](docs/images/image-15.png) · [ZVFS](docs/images/image-14.png) |
+| fio 顺序写 | 先写后读的写阶段，512 B、`psync`、QD 1、20 秒，IOPS | 4,092 | 约 11,100 | 约 2.71× | [Linux](docs/images/fio-read-write-ext4.png) · [ZVFS](docs/images/fio-read-write-zvfs.png) |
+| fio 顺序读 | 写入完成后顺序读，512 B、`psync`、QD 1、20 秒，IOPS | 4,096 | 约 11,800 | 约 2.88× | [Linux](docs/images/fio-read-write-ext4.png) · [ZVFS](docs/images/fio-read-write-zvfs.png) |
 | RocksDB 顺序写 | 20 万条、单线程、WAL 开启、`sync=1`，`fillseq` 吞吐 | 1,138 ops/s | 4,425 ops/s | 3.89× | [Linux](docs/images/image-29.png) · [ZVFS](docs/images/image-27.png) |
 | RocksDB 随机读 | 20 万条工作集、单线程、30 秒、关闭 block cache、直接读，吞吐 | 3,822 ops/s | 9,972 ops/s | 2.61× | [Linux](docs/images/image-31.png) · [ZVFS](docs/images/image-32.png) |
 | RocksDB 随机读 | 同上，P99 延迟 | 575.34 µs | 247.09 µs | 降低 57.1% | [Linux](docs/images/image-31.png) · [ZVFS](docs/images/image-32.png) |
